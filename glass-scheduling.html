@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glass Scheduling</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; font-size: 12px; background: #d4d0c8; color: #000; }
+
+  .title-bar {
+    background: linear-gradient(to right, #f47920, #e06010);
+    color: white; padding: 4px 8px; font-size: 13px; font-weight: bold;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .title-bar .close-btn {
+    background: none; border: none; color: white; font-size: 16px; cursor: pointer; font-weight: bold;
+  }
+  .window { background: #f0ece0; border: 2px solid #888; }
+
+  .pick-criteria {
+    border: 1px solid #aaa; margin: 6px; padding: 6px 10px 8px;
+    background: #f0ece0; position: relative;
+  }
+  .pick-criteria-label {
+    position: absolute; top: -8px; left: 8px;
+    background: #f0ece0; padding: 0 4px; font-size: 11px; font-weight: bold;
+  }
+  .criteria-row { display: flex; align-items: center; gap: 16px; padding-top: 4px; flex-wrap: wrap; }
+  .criteria-row label { font-size: 12px; white-space: nowrap; }
+  .criteria-row label span { color: red; }
+
+  .combo-wrap { display: flex; align-items: center; gap: 2px; }
+  .combo-wrap select {
+    border: 1px solid #999; background: white; padding: 1px 4px;
+    font-size: 12px; height: 22px; min-width: 160px;
+  }
+  .combo-wrap button {
+    border: 1px solid #999; background: #e8e4d8;
+    width: 18px; height: 22px; font-size: 11px; cursor: pointer;
+  }
+  .date-wrap { display: flex; align-items: center; gap: 2px; }
+  .date-wrap input {
+    border: 1px solid #999; padding: 1px 4px; font-size: 12px;
+    height: 22px; width: 90px; background: white;
+  }
+  .date-wrap button {
+    border: 1px solid #999; background: #e8e4d8;
+    width: 22px; height: 22px; font-size: 11px; cursor: pointer;
+  }
+  .search-btn {
+    background: linear-gradient(to bottom, #e8e4d8, #d0ccc0);
+    border: 1px solid #999; padding: 3px 12px; font-size: 12px;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    height: 24px; margin-left: auto;
+  }
+  .search-btn:hover { background: linear-gradient(to bottom, #f0ece0, #d8d4c8); }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px 6px; border-bottom: 1px solid #aaa; background: #e8e4d8;
+  }
+  .toolbar button {
+    border: 1px solid #999;
+    background: linear-gradient(to bottom, #f0ece0, #d8d4c8);
+    padding: 3px 10px; font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 4px; height: 24px;
+  }
+  .toolbar button:hover { background: linear-gradient(to bottom, #fff, #e8e4d8); }
+  .toolbar .pull-right { margin-left: auto; }
+  .toolbar button.unsaved {
+    background: linear-gradient(to bottom, #fff3cd, #ffe08a);
+    border-color: #f0a500; font-weight: bold;
+  }
+
+  .table-wrap { overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 160px); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 11px; min-width: 1600px; }
+
+  thead tr {
+    background: linear-gradient(to bottom, #ddd8cc, #c8c4b8);
+    position: sticky; top: 0; z-index: 10;
+  }
+  thead th {
+    border: 1px solid #aaa; padding: 3px 5px; text-align: left;
+    font-weight: bold; white-space: nowrap; font-size: 11px;
+  }
+  tbody tr { background: white; }
+  tbody tr:nth-child(even) { background: #f5f2ec; }
+  tbody tr:hover { background: #dce8f5 !important; }
+  tbody tr.flash-green { animation: flashGreen 1.4s ease forwards; }
+  @keyframes flashGreen {
+    0%   { background: #c6efce !important; }
+    80%  { background: #c6efce !important; }
+    100% { background: inherit; }
+  }
+
+  tbody td {
+    border: 1px solid #ccc; padding: 2px 5px;
+    white-space: nowrap; height: 22px;
+  }
+
+  input[type="checkbox"] { width: 13px; height: 13px; cursor: pointer; }
+
+  .glass-seq-input {
+    width: 38px; border: 1px solid #999; background: white;
+    font-size: 11px; height: 18px; text-align: center; padding: 0 2px;
+    -moz-appearance: textfield;
+  }
+  .glass-seq-input::-webkit-outer-spin-button,
+  .glass-seq-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .glass-seq-input:focus { border-color: #f47920; outline: none; box-shadow: 0 0 0 1px #f47920; }
+  .glass-seq-input.changed { background: #fff9e6; border-color: #f0a500; }
+
+  td select {
+    border: 1px solid #999; background: white;
+    font-size: 11px; height: 18px; padding: 0 2px;
+  }
+  td input[type="text"] {
+    border: 1px solid #999; background: white;
+    font-size: 11px; height: 18px; padding: 0 3px;
+  }
+  .cell-combo { display: flex; align-items: center; gap: 2px; }
+  .cell-combo button {
+    border: 1px solid #999; background: #e8e4d8;
+    width: 14px; height: 18px; font-size: 9px; cursor: pointer; padding: 0;
+  }
+
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #2d6a2d; color: white; padding: 8px 20px; border-radius: 3px;
+    font-size: 12px; font-weight: bold; display: none; z-index: 9999;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  #toast.error { background: #8b0000; }
+
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: #d4d0c8; }
+  ::-webkit-scrollbar-thumb { background: #a8a49c; border: 1px solid #888; }
+  ::-webkit-scrollbar-thumb:hover { background: #888; }
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="window">
+  <div class="title-bar">
+    <span>Glass Scheduling</span>
+    <button class="close-btn">✕</button>
+  </div>
+
+  <div class="pick-criteria">
+    <span class="pick-criteria-label">Pick Criteria</span>
+    <div class="criteria-row">
+      <label>Production Line:<span>*</span></label>
+      <div class="combo-wrap">
+        <select id="prodLineSelect">
+          <option value="CUT2">CUT2 - Cut 2 Line</option>
+          <option value="CUT1">CUT1 - Cut 1 Line</option>
+          <option value="CUT3">CUT3 - Cut 3 Line</option>
+        </select>
+        <button>✕</button>
+      </div>
+      <label style="margin-left:20px;">Production Date:</label>
+      <div class="date-wrap">
+        <input type="text" id="prodDate" value="4/24/2026">
+        <button>▼</button>
+      </div>
+      <button class="search-btn">🔍 Search For Batches</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="saveBtn" onclick="saveSchedule()">💾 Save Schedule</button>
+    <button onclick="alert('Merge Batches clicked.')">⊞ Merge Batches</button>
+    <button onclick="alert('Separate Batches clicked.')">⊟ Separate Batches</button>
+    <button onclick="alert('Export to HP3 clicked.')">⬆ Export to HP3</button>
+    <button class="pull-right" onclick="alert('Pull Batches clicked.')">↓ Pull Batches By D...</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="scheduleTable">
+      <thead>
+        <tr>
+          <th style="width:20px;text-align:center"><input type="checkbox" onchange="toggleAll(this)"></th>
+          <th style="width:22px;text-align:center">Scheduled</th>
+          <th>Batch Id</th>
+          <th>HP3</th>
+          <th>Glass Seq</th>
+          <th>Vinyl Seq</th>
+          <th>Description</th>
+          <th>Average IGU Size</th>
+          <th>Glass SqFt</th>
+          <th>IGU Count</th>
+          <th>Lite Count</th>
+          <th>Common Unit Comp.</th>
+          <th>Common Lami Comp.</th>
+          <th>Minimum Route</th>
+          <th>Minimum Drop</th>
+          <th>Production Line</th>
+          <th>Production Date</th>
+          <th>Quantity</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'glassSchedule_v1';
+
+const DEFAULT_DATA = [
+  { scheduled:true, batchId:"00031NSH8987",  hp3:"", glassSeq:1,  vinylSeq:21, desc:"",                     avgIgu:615.07,   sqft:"290.2676687500",  igu:34,  lite:68,  comp:"3CA-68D-37A", lami:"", route:"RT211", drop:4, line:"CUT2", date:"4/24/2026", qty:"0/17" },
+  { scheduled:true, batchId:"00464NDH8981",  hp3:"", glassSeq:2,  vinylSeq:25, desc:"HAS TEMPER",           avgIgu:511.35,   sqft:"85.1711500000",   igu:12,  lite:24,  comp:"3CT-68D-37T", lami:"", route:"RT220", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/6"  },
+  { scheduled:true, batchId:"00032NSH8988",  hp3:"", glassSeq:3,  vinylSeq:27, desc:"HAS TEMPER",           avgIgu:367.44,   sqft:"20.4009975000",   igu:4,   lite:8,   comp:"3CT-68D-37T", lami:"", route:"RT220", drop:9, line:"CUT2", date:"4/24/2026", qty:"0/2"  },
+  { scheduled:true, batchId:"00033NSH8989",  hp3:"", glassSeq:4,  vinylSeq:28, desc:"",                     avgIgu:664.19,   sqft:"36.8761237500",   igu:4,   lite:8,   comp:"3CA-68D-37A", lami:"", route:"RT230", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/2"  },
+  { scheduled:true, batchId:"00465NDH8982",  hp3:"", glassSeq:5,  vinylSeq:29, desc:"",                     avgIgu:805.97,   sqft:"559.3449150000",  igu:50,  lite:100, comp:"3CA-68D-37A", lami:"", route:"RT230", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/25" },
+  { scheduled:true, batchId:"00466NDH8983",  hp3:"", glassSeq:6,  vinylSeq:31, desc:"",                     avgIgu:685.54,   sqft:"342.5549300000",  igu:36,  lite:72,  comp:"3CA-68D-37A", lami:"", route:"RT240", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/18" },
+  { scheduled:true, batchId:"00467NDH8984",  hp3:"", glassSeq:7,  vinylSeq:33, desc:"",                     avgIgu:605.92,   sqft:"420.5093475000",  igu:50,  lite:100, comp:"3CA-68D-37A", lami:"", route:"RT250", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/25" },
+  { scheduled:true, batchId:"00459NDH8976",  hp3:"", glassSeq:8,  vinylSeq:16, desc:"HAS TEMPER",           avgIgu:1012.77,  sqft:"196.8027850000",  igu:14,  lite:28,  comp:"3CT-68D-37T", lami:"", route:"RT211", drop:5, line:"CUT2", date:"4/24/2026", qty:"0/7"  },
+  { scheduled:true, batchId:"00454NDH8971",  hp3:"", glassSeq:9,  vinylSeq:37, desc:"WATERFALL HAS TEMPER", avgIgu:596.56,   sqft:"16.5605750000",   igu:2,   lite:4,   comp:"3CT-68D-37T", lami:"", route:"RT250", drop:3, line:"CUT2", date:"4/24/2026", qty:"0/1"  },
+  { scheduled:true, batchId:"00440NDH8885",  hp3:"", glassSeq:10, vinylSeq:19, desc:"BLACK HAS TEMPER",     avgIgu:296.56,   sqft:"8.2325750000",    igu:2,   lite:4,   comp:"3CT-68D-37T", lami:"", route:"RT240", drop:7, line:"CUT2", date:"4/24/2026", qty:"0/1"  },
+  { scheduled:true, batchId:"00256EDH8960",  hp3:"", glassSeq:11, vinylSeq:15, desc:"HAS TEMPER",           avgIgu:399.05,   sqft:"33.2329490616",   igu:6,   lite:12,  comp:"3CT-50D-37T", lami:"", route:"RT250", drop:6, line:"CUT2", date:"4/24/2026", qty:"0/3"  },
+  { scheduled:true, batchId:"00453NDH8970",  hp3:"", glassSeq:12, vinylSeq:35, desc:"WATERFALL",            avgIgu:832.18,   sqft:"485.1320250000",  igu:42,  lite:84,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:3, line:"CUT2", date:"4/24/2026", qty:"0/21" },
+  { scheduled:true, batchId:"00455NDH8972",  hp3:"", glassSeq:13, vinylSeq:38, desc:"WATERFALL",            avgIgu:782.43,   sqft:"152.0432550000",  igu:14,  lite:28,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:7, line:"CUT2", date:"4/24/2026", qty:"0/7"  },
+  { scheduled:true, batchId:"00442NDH8887",  hp3:"", glassSeq:14, vinylSeq:21, desc:"BLACK",                avgIgu:740.20,   sqft:"287.6734100000",  igu:28,  lite:56,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:3, line:"CUT2", date:"4/24/2026", qty:"0/14" },
+  { scheduled:true, batchId:"00439NDH8884",  hp3:"", glassSeq:15, vinylSeq:18, desc:"BLACK",                avgIgu:706.35,   sqft:"294.1241400000",  igu:30,  lite:60,  comp:"3CA-68D-37A", lami:"", route:"RT240", drop:4, line:"CUT2", date:"4/24/2026", qty:"0/15" },
+  { scheduled:true, batchId:"00471CDH8878",  hp3:"", glassSeq:16, vinylSeq:20, desc:"",                     avgIgu:643.03,   sqft:"71.4021900000",   igu:8,   lite:16,  comp:"3CA-68D-37A", lami:"", route:"RT211", drop:2, line:"CUT2", date:"4/24/2026", qty:"0/4"  },
+  { scheduled:true, batchId:"00472CDH8879",  hp3:"", glassSeq:17, vinylSeq:30, desc:"",                     avgIgu:621.51,   sqft:"396.8231275000",  igu:46,  lite:92,  comp:"3CA-68D-37A", lami:"", route:"RT240", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/23" },
+  { scheduled:true, batchId:"00460NDH8977",  hp3:"", glassSeq:18, vinylSeq:15, desc:"",                     avgIgu:617.65,   sqft:"428.6482325000",  igu:50,  lite:100, comp:"3CA-68D-37A", lami:"", route:"RT211", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/25" },
+  { scheduled:true, batchId:"00473CDH8880",  hp3:"", glassSeq:19, vinylSeq:32, desc:"",                     avgIgu:605.63,   sqft:"353.0594875000",  igu:42,  lite:84,  comp:"3CA-68D-37A", lami:"", route:"RT240", drop:5, line:"CUT2", date:"4/24/2026", qty:"0/21" },
+  { scheduled:true, batchId:"00462NDH8979",  hp3:"", glassSeq:20, vinylSeq:24, desc:"",                     avgIgu:593.78,   sqft:"131.8669400000",  igu:16,  lite:32,  comp:"3CA-68D-37A", lami:"", route:"RT218", drop:1, line:"CUT2", date:"4/24/2026", qty:"0/8"  },
+  { scheduled:true, batchId:"00475CDH8882",  hp3:"", glassSeq:21, vinylSeq:36, desc:"",                     avgIgu:570.88,   sqft:"190.1733500000",  igu:24,  lite:48,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:3, line:"CUT2", date:"4/24/2026", qty:"0/12" },
+  { scheduled:true, batchId:"00474CDH8881",  hp3:"", glassSeq:22, vinylSeq:34, desc:"",                     avgIgu:498.33,   sqft:"332.0061300000",  igu:48,  lite:96,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:2, line:"CUT2", date:"4/24/2026", qty:"0/24" },
+  { scheduled:true, batchId:"00461NDH8978",  hp3:"", glassSeq:23, vinylSeq:17, desc:"",                     avgIgu:472.09,   sqft:"131.0514900000",  igu:20,  lite:40,  comp:"3CA-68D-37A", lami:"", route:"RT240", drop:5, line:"CUT2", date:"4/24/2026", qty:"0/10" },
+  { scheduled:true, batchId:"00458NDH8975",  hp3:"", glassSeq:24, vinylSeq:14, desc:"",                     avgIgu:449.31,   sqft:"124.7291500000",  igu:20,  lite:40,  comp:"3CA-68D-37A", lami:"", route:"RT250", drop:7, line:"CUT2", date:"4/24/2026", qty:"0/10" },
+  { scheduled:true, batchId:"00441NDH8886",  hp3:"", glassSeq:25, vinylSeq:20, desc:"BLACK SMALL",          avgIgu:172.25,   sqft:"9.5633200000",    igu:4,   lite:8,   comp:"3CA-68D-37A", lami:"", route:"RT250", drop:3, line:"CUT2", date:"4/24/2026", qty:"0/2"  },
+];
+
+let tableData = loadData();
+let pendingChanges = {}; // batchId -> new seq value (unsaved)
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+function persistData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tableData)); }
+  catch(e) { showToast('Storage error: ' + e.message, true); }
+}
+
+// ── Duplicate resolver ────────────────────────────────────────────────────
+// Assign newSeq to changedBatchId, then cascade-bump any collisions upward.
+function resolveDuplicates(data, changedBatchId, newSeq) {
+  const changedRow = data.find(r => r.batchId === changedBatchId);
+  if (!changedRow) return;
+  changedRow.glassSeq = newSeq;
+
+  for (let iter = 0; iter < data.length + 5; iter++) {
+    // Build map: seq -> rows with that seq
+    const map = {};
+    data.forEach(r => { (map[r.glassSeq] = map[r.glassSeq] || []).push(r); });
+    let conflict = false;
+    for (const seq in map) {
+      if (map[seq].length > 1) {
+        // Keep the intended row (changedBatchId or lowest original seq), bump the rest
+        map[seq].sort((a, b) => (a.batchId === changedBatchId ? -1 : b.batchId === changedBatchId ? 1 : a.glassSeq - b.glassSeq));
+        for (let i = 1; i < map[seq].length; i++) {
+          map[seq][i].glassSeq = parseInt(seq) + 1;
+        }
+        conflict = true;
+        break;
+      }
+    }
+    if (!conflict) break;
+  }
+}
+
+function saveSchedule() {
+  // Flush all pending input changes into tableData with conflict resolution
+  Object.entries(pendingChanges).forEach(([batchId, newSeq]) => {
+    resolveDuplicates(tableData, batchId, newSeq);
+  });
+  pendingChanges = {};
+
+  // Sort by glassSeq
+  tableData.sort((a, b) => a.glassSeq - b.glassSeq);
+
+  // Normalize to 1-based contiguous ints (clean up any gaps from bumping)
+  tableData.forEach((r, i) => r.glassSeq = i + 1);
+
+  persistData();
+  renderTable(true);
+  markSaveBtn(false);
+  showToast('✓ Schedule saved and reordered');
+}
+
+function markSaveBtn(dirty) {
+  document.getElementById('saveBtn').classList.toggle('unsaved', dirty);
+}
+
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = isError ? 'error' : '';
+  t.style.display = 'block';
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.style.display = 'none', 2500);
+}
+
+function renderTable(flash) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  tableData.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="text-align:center"><input type="checkbox"></td>
+      <td style="text-align:center">
+        <input type="checkbox" ${row.scheduled ? 'checked' : ''}
+          onchange="setField('${row.batchId}','scheduled',this.checked)">
+      </td>
+      <td>${row.batchId}</td>
+      <td>${row.hp3}</td>
+      <td>
+        <input class="glass-seq-input" type="number" min="1"
+          value="${row.glassSeq}"
+          data-saved="${row.glassSeq}"
+          data-batchid="${row.batchId}"
+          onchange="onSeqChange(this)"
+          onkeydown="if(event.key==='Enter'){saveSchedule()}">
+      </td>
+      <td>${row.vinylSeq}</td>
+      <td>${row.desc}</td>
+      <td style="text-align:right">${row.avgIgu.toFixed(2)}</td>
+      <td style="text-align:right">${row.sqft}</td>
+      <td style="text-align:right">${row.igu}</td>
+      <td style="text-align:right">${row.lite}</td>
+      <td>${row.comp}</td>
+      <td>${row.lami}</td>
+      <td>${row.route}</td>
+      <td style="text-align:center">${row.drop}</td>
+      <td>
+        <div class="cell-combo">
+          <select onchange="setField('${row.batchId}','line',this.value)" style="width:52px">
+            <option ${row.line==='CUT1'?'selected':''}>CUT1</option>
+            <option ${row.line==='CUT2'?'selected':''}>CUT2</option>
+            <option ${row.line==='CUT3'?'selected':''}>CUT3</option>
+          </select>
+          <button>✕</button><button>▼</button>
+        </div>
+      </td>
+      <td>
+        <div class="cell-combo">
+          <input type="text" value="${row.date}" style="width:72px"
+            onchange="setField('${row.batchId}','date',this.value)">
+          <button>▼</button>
+        </div>
+      </td>
+      <td>
+        <div class="cell-combo">
+          <span>${row.qty}</span>
+          <button>▼</button>
+        </div>
+      </td>
+    `;
+    if (flash) {
+      tr.classList.add('flash-green');
+      tr.addEventListener('animationend', () => tr.classList.remove('flash-green'));
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function onSeqChange(input) {
+  const batchId = input.dataset.batchid;
+  const newVal = parseInt(input.value);
+  if (isNaN(newVal) || newVal < 1) {
+    input.value = input.dataset.saved;
+    return;
+  }
+  if (newVal !== parseInt(input.dataset.saved)) {
+    input.classList.add('changed');
+    pendingChanges[batchId] = newVal;
+    markSaveBtn(true);
+  } else {
+    input.classList.remove('changed');
+    delete pendingChanges[batchId];
+    if (!Object.keys(pendingChanges).length) markSaveBtn(false);
+  }
+}
+
+function setField(batchId, field, val) {
+  const row = tableData.find(r => r.batchId === batchId);
+  if (row) row[field] = val;
+  markSaveBtn(true);
+}
+
+function toggleAll(cb) {
+  document.querySelectorAll('#tableBody td:first-child input[type="checkbox"]')
+    .forEach(c => c.checked = cb.checked);
+}
+
+renderTable(false);
+</script>
+</body>
+</html>
